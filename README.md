@@ -13,7 +13,7 @@
 
 > **Release v1.2** (2026-12-03): TensorFold patches `0001`–`0089` — CUDA structured output (`json_schema`/`json_object`, `tool_choice: required`/named), paged global KV pool admission scaling with `PARALLEL`, chat-template tool-result prefix fix, `CKPT_GIB`/`MASTER_ADDR` startup fixes, and prompt-cache lookup diagnostics.
 
-Serve **[Mia-AiLab/Inkling-2-Small-EXL3-2.55bpw](https://huggingface.co/Mia-AiLab/Inkling-2-Small-EXL3-2.55bpw)** (default) or **[Mia-AiLab/Inkling-2-Small-DERISKED-Cyber-2.55bpw](https://huggingface.co/Mia-AiLab/Inkling-2-Small-DERISKED-Cyber-2.55bpw)** (`DERISKED=1`) on **2× NVIDIA DGX Spark (GB10 `sm_121`, TP=2)** or **4× DGX Spark (TP=4)** using [TensorFold](https://github.com/ajensenwaud/TensorFold) (`tensorfold-native`, patches `0001`–`0089`).
+Serve **[Mia-AiLab/Inkling-2-Small-EXL3-2.55bpw](https://huggingface.co/Mia-AiLab/Inkling-2-Small-EXL3-2.55bpw)** (default) or **[Mia-AiLab/Inkling-2-Small-DERISKED-Cyber-2.55bpw](https://huggingface.co/Mia-AiLab/Inkling-2-Small-DERISKED-Cyber-2.55bpw)** (`DERISKED=1`) on **2× NVIDIA DGX Spark (GB10 `sm_121`, TP=2)** or **4× DGX Spark (TP=4)** using [TensorFold](https://github.com/ajensenwaud/TensorFold) (`tensorfold-native`, patches `0001`–`0090`).
 
 The checkpoint (~188 GiB) lives on `spark1` only; workers mount it read-only over NFSv4.2 on ConnectX-7 (`10.80.0.1`) and communicate via RoCE v2 / NCCL.
 
@@ -165,6 +165,7 @@ Override via environment variables or `.env` (defaults in [`scripts/config.sh`](
 
 ## Troubleshooting
 
+- **Every tool call is named `call_0`, `call_1`, … turn after turn:** fixed in patch `0090`, a backport of upstream TensorFold [`41415a15`](https://github.com/ashhart/TensorFold/commit/41415a15c1241be30782fbf8075d4999cb68da90) ("key Inkling tool call ids by request"). Native Inkling 2 calls skipped `numbered()` in `openai_calls.zig` and kept the parser's per-reply index, so a client that keys tool results by id (goose 1.61) took the next turn's `call_0` for one it had already answered and ended the session. Ids are now `call_` + 24 hex digits keyed on the request, choice and index, as for every other format; a replay of the same request still names its calls the same.
 - **Prompt cache stops resuming after an image enters a chat (`resumed at 0, kept 0` with frozen counters):** Fixed in patch `0089` (`inkling2/lanes.zig` previously disabled resume and keep whenever `s.images.len > 0`; `cache_images.zig` already keys kept states by each image's exact `(at, tokens, gh, gw, hash)`, so image-bearing conversations now resume and keep safely and skip re-encoding already-cached images). Patch `0088` also logs any unexpected lookup errors in `lane_stream.kept()`.
 
 ## Credits
